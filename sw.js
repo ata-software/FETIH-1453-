@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fetih-1453-v2.0-rach-mobile-dialog-fit-20261207-1';
+const CACHE_NAME = 'fetih-1453-v2.0-rach-20261207-10';
 const PRECACHE_URLS = [
   './',
   './browserconfig.xml',
