@@ -1,0 +1,18 @@
+{
+  "name": "FETİH 1453",
+  "short_name": "FETİH 1453",
+  "description": "FETİH 1453 v2.0 RaCH — ATA SOFTWARE",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#120e0b",
+  "theme_color": "#120e0b",
+  "icons": [
+    {
+      "src": "./favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

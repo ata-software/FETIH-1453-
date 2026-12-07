@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-06T13:18:34.081Z",
+  "offlineOnly": true,
+  "sources": [
+    {
+      "name": "Natural Earth 50m Admin-0 Countries",
+      "file": "assets/data/countries.geojson",
+      "license": "Public Domain (Natural Earth)"
+    },
+    {
+      "name": "Natural Earth 10m Populated Places",
+      "file": "assets/data/places.geojson",
+      "license": "Public Domain (Natural Earth)"
+    },
+    {
+      "name": "Natural Earth 10m Admin-1 States & Provinces",
+      "file": "assets/data/admin1.geojson",
+      "license": "Public Domain (Natural Earth)",
+      "turkeyProvinces": 81,
+      "totalPolygons": 4594
+    },
+    {
+      "name": "Inter Variable Font (Latin + Latin-Ext)",
+      "file": "assets/fonts/inter.css",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "name": "Three.js r128 + GLTFLoader + SkeletonUtils",
+      "file": "vendor/three.min.js",
+      "license": "MIT License"
+    },
+    {
+      "name": "Country Flags (Local PNGs + KKTC)",
+      "file": "assets/flags/",
+      "count": 237,
+      "missing": [],
+      "license": "Public Domain / Flagpedia local cache"
+    }
+  ]
+}
