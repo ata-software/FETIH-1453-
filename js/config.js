@@ -108,7 +108,7 @@
 
   // 4. Ekonomi & Yükseltme Denge Sabitleri (Bölüm 20 & 27.1)
   const ECONOMY = {
-    playerStartGold: 5000,
+    playerStartGold: 15000,
     rivalMinStartGold: 8000,
     taxIntervalSec: 300, // 5 dakika aktif oyun süresi
     taxRate: 1.0,        // floor(nüfus * taxRate)
