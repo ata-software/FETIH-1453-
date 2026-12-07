@@ -27,7 +27,7 @@ canvas {
     font-size: 11.5px;
     white-space: nowrap;
   }
-  #armyBox, #ctxBar, #siegeHud {
+  #ctxBar {
     left: max(8px, env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
   }
@@ -37,4 +37,245 @@ canvas {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
+}
+
+/* iOS web app: desktop keyboard/mouse help is not needed. */
+#help { display: none !important; }
+
+/* iOS: keep the original active-city chip visible beside Menu. */
+@media (max-width: 980px), (max-height: 540px) {
+  #top { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #top .top-right { gap: 4px; }
+  #top .top-right > button { flex: 0 0 auto; }
+  #top #hCityChip {
+    display: inline-block;
+    flex: 0 1 auto;
+    min-width: 36px;
+    max-width: clamp(62px, 12vw, 110px);
+    padding: 4px 7px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  #top .top-center { gap: 4px; }
+  #top .top-right { gap: 3px; }
+  #top #hCityChip { max-width: 82px; padding-inline: 5px; }
+}
+
+/* iOS landscape: compact HUD and training/building windows. */
+@media (max-width: 980px), (max-height: 540px) {
+  #armyBox {
+    left: max(5px, env(safe-area-inset-left, 0px));
+    right: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 54px);
+    width: clamp(136px, 19vw, 158px);
+    max-height: calc(100vh - 62px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 5px 6px;
+    border-radius: 5px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  #armyBox .summary-rows { gap: 3px; padding-bottom: 4px; margin-bottom: 3px; }
+  #armyBox .summary-row { font-size: 9.5px; gap: 4px; line-height: 1.2; }
+  #armyBox .summary-row strong { font-size: 11px; white-space: nowrap; }
+  #armyBox .summary-primary strong { font-size: 12px; }
+  #armyBox .sum-lbl { gap: 3px; min-width: 0; }
+  #armyBox .sum-ico, #armyBox .army-row .u-ico { width: 10px; height: 10px; }
+  #armyBox .army-split-meta { font-size: 9px; line-height: 1.25; margin-bottom: 3px; }
+  #armyBox .army-rows { gap: 2px; }
+  #armyBox .army-row { font-size: 10px; gap: 3px; line-height: 1.25; }
+  #armyBox .army-name { white-space: normal; overflow-wrap: anywhere; }
+  #armyBox .army-cnt { white-space: nowrap; }
+  #armyBox .army-empty { font-size: 9.5px; }
+  /* Keep incoming attack alerts clear of the relocated army summary. */
+  body:has(#armyBox.on) #attackAlert {
+    left: auto; right: max(6px, env(safe-area-inset-right, 0px));
+    width: min(240px, 42vw);
+  }
+
+  #modalBuild, #modalUnits {
+    padding: calc(54px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  :is(#modalBuild, #modalUnits) > .card {
+    width: min(560px, 77vw);
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    padding: 9px 12px;
+    overflow: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  :is(#modalBuild, #modalUnits) .modal-head { gap: 8px; padding-bottom: 5px; margin-bottom: 6px; }
+  :is(#modalBuild, #modalUnits) .modal-head h2 { font-size: 15px; }
+  :is(#modalBuild, #modalUnits) .treasury-sub { font-size: 10.5px; }
+  :is(#modalBuild, #modalUnits) .tabs { gap: 4px; margin-bottom: 6px; padding-bottom: 4px; flex-wrap: wrap; }
+  :is(#modalBuild, #modalUnits) .tab { font-size: 11px; padding: 5px 8px; }
+  :is(#modalBuild, #modalUnits) .modal-body { gap: 5px; }
+  :is(#modalBuild, #modalUnits) .item-card { gap: 6px; padding: 5px 7px; }
+  :is(#modalBuild, #modalUnits) .item-info { min-width: min(155px, 100%); }
+  :is(#modalBuild, #modalUnits) .item-title { font-size: 12px; gap: 3px; margin-bottom: 2px; }
+  :is(#modalBuild, #modalUnits) .item-desc { font-size: 10.5px; line-height: 1.3; }
+  :is(#modalBuild, #modalUnits) .item-meta { font-size: 10px; line-height: 1.3; margin-top: 2px; }
+  :is(#modalBuild, #modalUnits) .badge { font-size: 9px; padding: 1px 4px; }
+  :is(#modalBuild, #modalUnits) .card-thumb,
+  :is(#modalBuild, #modalUnits) .unit-portrait { width: 44px; height: 44px; }
+  :is(#modalBuild, #modalUnits) .item-act { gap: 4px; }
+  :is(#modalBuild, #modalUnits) .btn { font-size: 11px; padding: 5px 8px; min-height: 28px; }
+  :is(#modalBuild, #modalUnits) .queue-box { padding: 5px 7px; }
+  :is(#modalBuild, #modalUnits) .queue-title, :is(#modalBuild, #modalUnits) .queue-row { font-size: 10.5px; }
+
+  #siegeHud {
+    left: max(6px, env(safe-area-inset-left, 0px));
+    right: max(6px, env(safe-area-inset-right, 0px));
+    transform: none;
+    width: max-content;
+    max-width: calc(100vw - max(6px, env(safe-area-inset-left, 0px)) - max(6px, env(safe-area-inset-right, 0px)));
+    margin-inline: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 54px);
+    padding: 4px 7px;
+    gap: 3px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  #siegeHud > * { min-width: 0; max-width: 100%; }
+  #siegeHud .siege-stat { font-size: 10.5px; }
+  #siegeHud .btn { font-size: 10.5px; padding: 4px 7px; min-height: 27px; white-space: normal; }
+  body:has(#siegeHud.on) #attackAlert { top: auto; bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+}
+
+/* iOS: defense remains accessible from the Troops window. */
+#top #bManageDef { display: none !important; }
+
+
+/* Mobile: compact player identity; keep the rest of the top bar unchanged. */
+@media (max-width: 980px), (max-height: 540px) {
+  #top .top-left {
+    gap: 3px;
+    font-size: clamp(9.5px, 1.35vw, 11.5px);
+    line-height: 1.18;
+  }
+  #top .top-left :is(.top-country, .top-beylik, .top-ruler) {
+    font-size: inherit;
+    min-width: 0;
+    max-width: none;
+    flex-shrink: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    max-height: 3.54em;
+    overflow: hidden;
+  }
+  #top .top-left .top-sep { font-size: 9px; }
+}
+
+/* Mobile UI: remove the wall-layout entry, keep existing wall upgrades intact. */
+#buildTabs [data-btab="walls"] { display: none !important; }
+
+/* Mobile landscape: safe-area bounds and compact dialogs. */
+@media (max-width: 980px), (max-height: 540px) {
+  :root {
+    --ui-l: max(8px, env(safe-area-inset-left, 0px));
+    --ui-r: max(8px, env(safe-area-inset-right, 0px));
+    --ui-t: max(6px, env(safe-area-inset-top, 0px));
+    --ui-b: max(6px, env(safe-area-inset-bottom, 0px));
+    --ui-w: calc(100vw - var(--ui-l) - var(--ui-r));
+  }
+  .modal-ov { padding: calc(54px + env(safe-area-inset-top, 0px)) var(--ui-r) var(--ui-b) var(--ui-l); }
+  #info, #create, #modalSys, #modalIstanbul { padding: var(--ui-t) var(--ui-r) var(--ui-b) var(--ui-l); }
+  .ov > .card, .ov > .istanbul-card {
+    min-width: 0;
+    max-width: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal-ov > .card { padding: 9px 12px; }
+  .modal-ov .modal-head { gap: 6px; padding-bottom: 5px; margin-bottom: 6px; align-items: center; }
+  .modal-ov .modal-head h2 { font-size: 15px; line-height: 1.2; }
+  .modal-ov .icon-x { width: 28px; height: 28px; }
+  .modal-ov .item-info { min-width: min(140px, 100%); }
+  .modal-ov .item-act { max-width: 100%; flex-wrap: wrap; }
+  .modal-ov .btn { white-space: normal; overflow-wrap: anywhere; }
+  #info #iB { font-size: 12px; line-height: 1.35; }
+  #info .about-wrap { gap: 4px; padding: 0; }
+  #info .about-logo { width: clamp(44px, 15vh, 78px); margin: 0 auto; }
+  #info .about-title { font-size: 16px; line-height: 1.2; }
+  #info .about-dev { font-size: 11px; line-height: 1.3; margin: 0; }
+  #info .about-p { font-size: 11px; line-height: 1.35; }
+  #info .about-tr-badge { font-size: 10px; gap: 5px; padding: 3px 8px; margin: 1px 0; }
+  #info .about-tr-flag { width: 21px; height: 14px; }
+  #info .about-quote { margin: 0; padding: 5px 8px; }
+  #info .about-quote-text { font-size: 12px; line-height: 1.25; margin-bottom: 2px; }
+  #info .about-quote-author, #info .about-copy { font-size: 10px; line-height: 1.3; margin: 0; }
+  #modalSys .sys-list { gap: 5px; }
+  #modalSys .sys-list .btn { font-size: 12px; padding: 6px 8px; min-height: 30px; }
+  #modalSys .toggle-row { font-size: 11px !important; gap: 5px; margin: 0 !important; }
+  #modalSys .toggle-row input { flex-shrink: 0; }
+  #modalSys #lblSysLang { font-size: 11px !important; }
+  #modalSys #selLangSys { width: min(130px, 55%) !important; padding: 5px 6px; font-size: 11px; }
+  #modalSys .save-note { font-size: 10.5px; line-height: 1.3; margin: 0; }
+  /* The old translateX(-50%) conflicted with the mobile left/right rules. */
+  #ctxBar {
+    left: var(--ui-l); right: var(--ui-r); transform: none;
+    width: max-content; max-width: var(--ui-w); margin-inline: auto;
+    bottom: var(--ui-b); padding: 5px 8px; gap: 4px 8px;
+    max-height: 42vh; overflow: auto; touch-action: pan-y;
+    overflow-wrap: anywhere;
+  }
+  #ctxBar > * { min-width: 0; max-width: 100%; }
+  #ctxBar .ctx-label, #ctxBar .ctx-sub, #ctxBar .btn { font-size: 11px; }
+  #ctxBar .btn { padding: 5px 8px; white-space: normal; }
+  #siegeHud { max-width: var(--ui-w); }
+  #attackAlert { max-width: var(--ui-w); overflow-wrap: anywhere; }
+  #ms { left: var(--ui-l); width: min(200px, 36vw); max-width: var(--ui-w); }
+  #mp { right: var(--ui-r); width: min(270px, 46vw); max-width: var(--ui-w); max-height: calc(100vh - 60px - var(--ui-b)); padding: 9px 11px; overflow-wrap: anywhere; touch-action: pan-y; }
+  #ms .list { max-height: 35vh; touch-action: pan-y; }
+  #bastionMenu { max-width: var(--ui-w); max-height: calc(100vh - 58px - var(--ui-b)); overflow: auto; touch-action: pan-y; }
+  #topNotice, #toast, #mapLoadBadge, #btnSkipDepart {
+    max-width: var(--ui-w); text-align: center; overflow-wrap: anywhere;
+    left: var(--ui-l); right: var(--ui-r); transform: none;
+    margin-inline: auto; width: max-content;
+  }
+  #btnSkipDepart:hover { transform: none; }
+  .istanbul-card { padding: 14px 18px; }
+  .istanbul-card h1 { font-size: clamp(19px, 3.5vw, 28px); margin-bottom: 8px; }
+  .istanbul-orn, .istanbul-author { margin-bottom: 8px; }
+  .istanbul-quote { font-size: 14px; padding: 7px 10px; margin-bottom: 8px; }
+  .istanbul-btn { font-size: 12px; padding: 6px 14px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  #info > .card:has(.about-wrap) { width: min(600px, 100%); }
+  #info .about-wrap { display: grid; grid-template-columns: minmax(90px, 22%) minmax(0, 1fr); gap: 4px 10px; text-align: center; }
+  #info .about-logo { grid-column: 1; grid-row: 1 / 5; width: clamp(58px, 22vh, 112px); }
+  #info :is(.about-title, .about-dev, .about-p) { grid-column: 2; }
+  #info :is(.about-tr-badge, .about-quote, .about-copy) { grid-column: 1 / -1; }
+  #info .about-tr-badge { justify-self: center; }
+  #modalSys > .card { width: min(510px, 100%) !important; }
+  #modalSys .sys-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  #modalSys .sys-list > * { min-width: 0; }
+  #modalSys .save-note { grid-column: 1 / -1; }
+  /* Main menu also fits on short landscape screens without changing its artwork. */
+  #menu { padding: var(--ui-t) max(5vw, var(--ui-r)) var(--ui-b) max(5vw, var(--ui-l)); }
+  #menu .menu-inner { max-height: 100%; overflow-y: auto; max-width: 100%; touch-action: pan-y; }
+  #menu .menu-hero { margin-bottom: 2px; }
+  #menu .menu-logo { max-height: 21vh; margin: 0 auto 3px; }
+  #menu .lang-bar { gap: 4px; margin-bottom: 3px; }
+  #menu .lang-pill { font-size: 10px; padding: 3px 6px; }
+  #menu .sub { font-size: 10px; margin: 1px 0 4px; }
+  #menu .mb { font-size: 14px; padding: 4px 10px; }
+  #menu .menu-version { font-size: 10px; }
 }

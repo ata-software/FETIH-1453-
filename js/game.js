@@ -683,6 +683,7 @@ function resetCameraToKeepCenter(cityOverride, instant = true) {
   cs.z = kc.z;
   cs.y = kc.y;
   if (instant) {
+    stopCameraSmoothing();
     cs.d = 46;
     cs.pit = 0.78;
     cs.targetPit = 0.78;
@@ -695,6 +696,55 @@ const cv = $("#c");
 const ray = new THREE.Raycaster();
 let draggingCam = false;
 let _camSmoothActive = false;
+let _camTouchRotation = false;
+let _camZoomTarget = null;
+let _camLastYaw = cs.yaw, _camLastPit = cs.pit, _camLastDist = cs.d;
+let _camSmoothMode = mode;
+let _camSmoothScene = loadedSceneKey;
+
+// Keep direct camera changes (castle switches, scripted siege cameras) authoritative.
+function stopCameraSmoothing() {
+  _camSmoothActive = false;
+  _camZoomTarget = null;
+  cs.targetYaw = cs.yaw;
+  cs.targetPit = cs.pit;
+  _camLastYaw = cs.yaw; _camLastPit = cs.pit; _camLastDist = cs.d;
+  _camSmoothMode = mode; _camSmoothScene = loadedSceneKey;
+}
+function syncCameraSmoothingContext() {
+  if (_camSmoothMode !== mode || _camSmoothScene !== loadedSceneKey) {
+    stopCameraSmoothing();
+    return;
+  }
+  if (_camSmoothActive && (cs.yaw !== _camLastYaw || cs.pit !== _camLastPit)) {
+    _camSmoothActive = false;
+    cs.targetYaw = cs.yaw; cs.targetPit = cs.pit;
+  }
+  if (_camZoomTarget !== null && cs.d !== _camLastDist) _camZoomTarget = null;
+}
+function stepCameraSmoothing(dt) {
+  syncCameraSmoothingContext();
+  if (_camSmoothActive) {
+    // VanillaCam 2.0: stronger touch rotation smoothing; mouse and zoom unchanged.
+    const rate = _camTouchRotation ? (draggingCam ? 11 : 9) : 32;
+    const blend = 1 - Math.exp(-rate * (_camTouchRotation ? dt : Math.min(0.05, dt)));
+    const dy = cs.targetYaw - cs.yaw, dp = cs.targetPit - cs.pit;
+    cs.yaw += dy * blend; cs.pit += dp * blend;
+    if (Math.abs(cs.targetYaw - cs.yaw) < 0.0005 && Math.abs(cs.targetPit - cs.pit) < 0.0005) {
+      cs.yaw = cs.targetYaw; cs.pit = cs.targetPit;
+      _camSmoothActive = false;
+    }
+    _camLastYaw = cs.yaw; _camLastPit = cs.pit;
+  }
+  if (_camZoomTarget !== null) {
+    const blend = 1 - Math.exp(-18 * dt);
+    cs.d += (_camZoomTarget - cs.d) * blend;
+    if (Math.abs(_camZoomTarget - cs.d) < 0.005) {
+      cs.d = _camZoomTarget; _camZoomTarget = null;
+    }
+    _camLastDist = cs.d;
+  }
+}
 let downPt = null;
 let lastCamPt = null;
 let dragButton = 0;
@@ -730,13 +780,15 @@ cv.addEventListener(
   "wheel",
   (e) => {
     if (mode === "map" || mode === "menu") return;
+    _camZoomTarget = null;
     cs.d = Math.max(13, Math.min(115, cs.d * (1 + Math.sign(e.deltaY) * 0.1)));
   },
   { passive: true }
 );
 
 function raycastGround(e) {
-  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }, cam);
+  const rect = cv.getBoundingClientRect();
+  ray.setFromCamera({ x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, y: -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1 }, cam);
   const h = ray.intersectObject(ground)[0];
   return h ? h.point : null;
 }
@@ -750,6 +802,7 @@ function snapGrid(pt) {
 
 cv.addEventListener("pointerdown", (e) => {
   if (mode === "menu" || mode === "map") return;
+  stopCameraSmoothing();
   downPt = { x: e.clientX, y: e.clientY };
   lastCamPt = { x: e.clientX, y: e.clientY };
   cs.targetYaw = cs.yaw;
@@ -806,8 +859,12 @@ cv.addEventListener("pointermove", (e) => {
       if (mode === "depart") window.__departCamUserDragged = true;
       const dmx = e.clientX - lastCamPt.x;
       const dmy = e.clientY - lastCamPt.y;
-      cs.targetYaw = (_camSmoothActive ? cs.targetYaw : cs.yaw) - dmx * 0.0055;
-      cs.targetPit = Math.max(0.24, Math.min(1.36, (_camSmoothActive ? cs.targetPit : cs.pit) + dmy * 0.0055));
+      syncCameraSmoothingContext();
+      _camTouchRotation = e.pointerType === "touch";
+      _camLastYaw = cs.yaw; _camLastPit = cs.pit;
+      const sensitivity = e.pointerType === "touch" ? 0.0052 : 0.0055;
+      cs.targetYaw = (_camSmoothActive ? cs.targetYaw : cs.yaw) - dmx * sensitivity;
+      cs.targetPit = Math.max(0.24, Math.min(1.36, (_camSmoothActive ? cs.targetPit : cs.pit) + dmy * sensitivity));
       _camSmoothActive = true;
     }
     if (lastCamPt) { lastCamPt.x = e.clientX; lastCamPt.y = e.clientY; }
@@ -843,6 +900,33 @@ cv.addEventListener("pointerup", (e) => {
   }
   downPt = null;
   lastCamPt = null;
+  draggingCam = false;
+});
+
+// Pinch başlangıcında mevcut tek parmak sürüklemesini/yerleştirmeyi güvenle iptal et.
+function cancelCanvasDrag() {
+  downPt = null;
+  lastCamPt = null;
+  draggingCam = false;
+  stopCameraSmoothing();
+  if (dragWallStart) {
+    dragWallStart = null;
+    dragWallCells = [];
+    clearGhost();
+  }
+}
+cv.addEventListener("f1453-pinchstart", cancelCanvasDrag);
+cv.addEventListener("pointercancel", cancelCanvasDrag);
+cv.addEventListener("f1453-pinchzoom", (e) => {
+  if (mode === "map" || mode === "menu") return;
+  const factor = e.detail.factor;
+  if (!Number.isFinite(factor) || factor <= 0) return;
+  syncCameraSmoothingContext();
+  // Accumulate the same pinch ratios on the target, not the lagging camera.
+  const base = _camZoomTarget === null ? cs.d : _camZoomTarget;
+  _camZoomTarget = Math.max(13, Math.min(115, base / factor));
+  _camLastDist = cs.d;
+  if (mode === "depart") window.__departCamUserDragged = true;
 });
 
 // Hızlı AABB ışın kesişimiyle birleştirilmiş surlardan parça seçimi (mesh taraması yok!)
@@ -873,7 +957,8 @@ function pickWallByRay(raycaster, city) {
 function handleCastleClick(e) {
   const city = getActiveCity();
   if (!city) return;
-  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }, cam);
+  const rect = cv.getBoundingClientRect();
+  ray.setFromCamera({ x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, y: -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1 }, cam);
 
   // Eski genişletme modu artık kullanılamaz.
   if (editMode && editMode.kind === "expand") {
@@ -953,14 +1038,47 @@ let last = performance.now();
 let acc = 0;
 let tickCount = 0;
 
+let _renderWidth = 0, _renderHeight = 0;
 function resize() {
-  ren.setSize(innerWidth, innerHeight, false);
-  cam.aspect = innerWidth / innerHeight;
+  const rect = cv.getBoundingClientRect();
+  const width = Math.round(rect.width), height = Math.round(rect.height);
+  if (width < 1 || height < 1) return;
+  if (width === _renderWidth && height === _renderHeight) return;
+  _renderWidth = width;
+  _renderHeight = height;
+  ren.setSize(width, height, false);
+  cam.aspect = width / height;
   cam.updateProjectionMatrix();
   _shadowDirty = true;
 }
-addEventListener("resize", resize);
+// Safari can settle its viewport several times after launch/rotation.
+let _resizeFrame = 0, _resizeTimers = [];
+function scheduleViewportResize() {
+  if (_resizeFrame) cancelAnimationFrame(_resizeFrame);
+  _resizeFrame = requestAnimationFrame(() => {
+    _resizeFrame = 0;
+    resize();
+  });
+}
+function settleViewportResize() {
+  scheduleViewportResize();
+  _resizeTimers.forEach(clearTimeout);
+  _resizeTimers = [100, 300, 700, 1200].map(ms => setTimeout(scheduleViewportResize, ms));
+}
+addEventListener("resize", settleViewportResize);
+addEventListener("orientationchange", settleViewportResize);
+addEventListener("pageshow", settleViewportResize);
+addEventListener("load", settleViewportResize);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", settleViewportResize);
+if (typeof ResizeObserver !== "undefined") {
+  const canvasSizeObserver = new ResizeObserver(scheduleViewportResize);
+  canvasSizeObserver.observe(cv);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) settleViewportResize();
+});
 resize();
+settleViewportResize();
 
 // Hafif kumaş hareketi: fizik simülasyonu yok, tek mevcut render döngüsü.
 function animateCastleFlag(mesh, t) {
@@ -997,19 +1115,8 @@ function loop(now) {
   last = now;
   const t = now / 1000;
 
-  // FPS'ten bağımsız akıcı kamera dönüşü (yalnızca fare/dokunmatik sürükleme sonrası etkin; doğrudan cs.yaw atamalarını ezmez!)
-  if (_camSmoothActive) {
-    const camBlend = 1 - Math.exp(-32 * dt);
-    const dy = cs.targetYaw - cs.yaw;
-    const dp = cs.targetPit - cs.pit;
-    cs.yaw += dy * camBlend;
-    cs.pit += dp * camBlend;
-    if (!draggingCam && Math.abs(dy) < 0.0005 && Math.abs(dp) < 0.0005) {
-      cs.yaw = cs.targetYaw;
-      cs.pit = cs.targetPit;
-      _camSmoothActive = false;
-    }
-  }
+  // Frame-rate independent camera transitions; no additional animation loop.
+  stepCameraSmoothing(rawDt);
 
   const canKeyMove =
     (mode === "castle" || mode === "siege" || mode === "depart") &&

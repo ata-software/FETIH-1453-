@@ -5,48 +5,81 @@
     document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
   });
 
-  // iOS Safari 2-finger pinch-to-zoom bridge for 3D canvas & world map canvas
-  var lastPinchDist = 0;
-  var pinchTarget = null;
-  document.addEventListener("touchstart", function (e) {
-    if (e.touches && e.touches.length === 2 && e.target && e.target.tagName === "CANVAS") {
-      pinchTarget = e.target;
-      lastPinchDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
+  // Native Pointer Events: one finger rotates/pans, two fingers zoom only.
+  // Ratio-based zoom is independent of touch-event frequency.
+  function installPinch(canvas) {
+    if (!canvas) return;
+    const points = new Map();
+    let locked = false;
+    let baseDistance = 0;
+    let anchorX = 0, anchorY = 0;
+    const sensitivity = 0.40;
+    const deadZone = 3;
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    function stop(e) {
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
     }
-  }, { passive: true });
-
-  document.addEventListener("touchmove", function (e) {
-    if (e.touches && e.touches.length === 2 && pinchTarget && e.target === pinchTarget) {
-      e.preventDefault();
-      var d = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      if (lastPinchDist > 0) {
-        var delta = (lastPinchDist - d) * 2.2;
-        if (Math.abs(delta) > 0.5) {
-          pinchTarget.dispatchEvent(new WheelEvent("wheel", {
-            deltaY: delta,
-            clientX: (e.touches[0].clientX + e.touches[1].clientX) * 0.5,
-            clientY: (e.touches[0].clientY + e.touches[1].clientY) * 0.5,
-            bubbles: true,
-            cancelable: true
-          }));
-        }
+    function rebase() {
+      if (points.size !== 2) { baseDistance = 0; return; }
+      const [a, b] = points.values();
+      baseDistance = Math.max(1, distance(a, b));
+      anchorX = (a.x + b.x) * 0.5;
+      anchorY = (a.y + b.y) * 0.5;
+    }
+    function cancelSingle() {
+      canvas.dispatchEvent(new CustomEvent("f1453-pinchstart"));
+    }
+    canvas.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch") return;
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      if (points.size >= 2 || locked) {
+        if (!locked) { locked = true; cancelSingle(); }
+        rebase();
+        stop(e);
       }
-      lastPinchDist = d;
+    }, { capture: true, passive: false });
+    canvas.addEventListener("pointermove", e => {
+      if (e.pointerType !== "touch" || !points.has(e.pointerId)) return;
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!locked) return;
+      stop(e);
+      if (points.size !== 2) return;
+      const [a, b] = points.values();
+      const dist = Math.max(1, distance(a, b));
+      if (!baseDistance) { rebase(); return; }
+      if (Math.abs(dist - baseDistance) < deadZone) return;
+      const factor = Math.pow(dist / baseDistance, sensitivity);
+      baseDistance = dist;
+      canvas.dispatchEvent(new CustomEvent("f1453-pinchzoom", {
+        detail: { factor, clientX: anchorX, clientY: anchorY }
+      }));
+    }, { capture: true, passive: false });
+    function finish(e) {
+      if (e.pointerType !== "touch" || !points.has(e.pointerId)) return;
+      points.delete(e.pointerId);
+      if (!locked && e.type !== "pointerup") cancelSingle();
+      if (locked) {
+        stop(e);
+        rebase();
+        // No jump or accidental click if one finger remains after the pinch.
+        if (!points.size) locked = false;
+      }
     }
-  }, { passive: false });
-
-  document.addEventListener("touchend", function (e) {
-    if (!e.touches || e.touches.length < 2) {
-      lastPinchDist = 0;
-      pinchTarget = null;
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => {
+      canvas.addEventListener(type, finish, { capture: true, passive: false });
+    });
+    function reset() {
+      if (points.size || locked) cancelSingle();
+      points.clear(); locked = false; baseDistance = 0;
     }
-  }, { passive: true });
+    window.addEventListener("blur", reset);
+    window.addEventListener("orientationchange", reset);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
+  }
+  installPinch(document.getElementById("c"));
+  installPinch(document.getElementById("m"));
 
   // Portrait orientation guard
   function syncOrientationOverlay() {
@@ -84,7 +117,7 @@
   // Service Worker registration + offline download progress
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
       navigator.serviceWorker.addEventListener("message", function (e) {
         if (!e.data || e.data.type !== "CACHE_PROGRESS") return;
         var bar = document.getElementById("swProgressBanner");
@@ -94,7 +127,10 @@
           bar.style.cssText = "position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:99998;background:rgba(18,15,12,0.92);border:1px solid rgba(226,184,96,0.55);color:#f3ead6;padding:6px 14px;border-radius:999px;font-size:12px;pointer-events:none;";
           document.body.appendChild(bar);
         }
-        if (e.data.done) {
+        if (e.data.failed) {
+          bar.textContent = "Çevrimdışı önbellek eksik (" + e.data.failed + " dosya)";
+          setTimeout(function () { if (bar) bar.remove(); }, 5000);
+        } else if (e.data.done) {
           bar.textContent = "Çevrimdışı hazır (%100)";
           setTimeout(function () { if (bar) bar.remove(); }, 2500);
         } else {

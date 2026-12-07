@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'fetih-1453-v2.0-rach';
+const CACHE_NAME = 'fetih-1453-v2.0-rach-mobile-dialog-fit-20261207-1';
 const PRECACHE_URLS = [
   './',
   './browserconfig.xml',
@@ -332,14 +332,14 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    let done = 0;
+    let done = 0, failed = 0;
     const total = PRECACHE_URLS.length;
     for (const url of PRECACHE_URLS) {
-      try { await cache.add(url); } catch (_) {}
+      try { await cache.add(new Request(new URL(url, self.location.href), { cache: 'reload' })); } catch (_) { failed++; }
       done++;
       const pct = Math.round((done / total) * 100);
       const clients = await self.clients.matchAll({ includeUncontrolled: true });
-      for (const c of clients) c.postMessage({ type: 'CACHE_PROGRESS', pct, done: done === total });
+      for (const c of clients) c.postMessage({ type: 'CACHE_PROGRESS', pct, done: done === total && failed === 0, failed: done === total ? failed : 0 });
     }
     self.skipWaiting();
   })());
@@ -348,7 +348,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith('fetih-1453-') && k !== CACHE_NAME).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -356,6 +356,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    caches.open(CACHE_NAME).then(cache => cache.match(event.request)).then((cached) => cached || fetch(event.request))
   );
 });

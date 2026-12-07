@@ -268,12 +268,24 @@ W.init = (cv) => {
     d0 = { x: e.clientX, y: e.clientY };
   });
   cv.addEventListener("pointerup", (e) => { if (d0 && mv < 6) W.click(e.clientX, e.clientY); d0 = null; });
-  cv.addEventListener("wheel", (e) => {
-    const v = W.v, mx = e.clientX - innerWidth / 2, my = e.clientY - innerHeight / 2, wx = v.x + mx / v.z, wy = v.y + my / v.z;
-    v.z = Math.max(innerWidth / 380, Math.min(200, v.z * Math.exp(-e.deltaY * 0.0015)));
+  const cancelDrag = () => { d0 = null; mv = 0; };
+  cv.addEventListener("pointercancel", cancelDrag);
+  cv.addEventListener("f1453-pinchstart", cancelDrag);
+  function zoomAt(factor, clientX, clientY) {
+    const rect = cv.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1 || !Number.isFinite(factor) || factor <= 0) return;
+    const v = W.v, mx = clientX - rect.left - rect.width / 2, my = clientY - rect.top - rect.height / 2;
+    const wx = v.x + mx / v.z, wy = v.y + my / v.z;
+    v.z = Math.max(rect.width / 380, Math.min(200, v.z * factor));
     v.x = wx - mx / v.z;
     v.y = wy - my / v.z;
+  }
+  cv.addEventListener("wheel", (e) => {
+    zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
   }, { passive: true });
+  cv.addEventListener("f1453-pinchzoom", (e) => {
+    zoomAt(e.detail.factor, e.detail.clientX, e.detail.clientY);
+  });
 };
 
 W.focus = (lon, lat, z) => { W.v.x = lon; W.v.y = -lat; W.v.z = z; };
@@ -311,7 +323,10 @@ function isCanakkalePoly(a1) {
 W.draw = () => {
   const c = W.cv, g = W.g;
   if (!c) return;
-  const d = Math.min(devicePixelRatio || 1, 1.5), cw = innerWidth, ch = innerHeight;
+  const rect = c.getBoundingClientRect();
+  const cw = Math.round(rect.width), ch = Math.round(rect.height);
+  if (cw < 1 || ch < 1) return;
+  const d = Math.min(devicePixelRatio || 1, 1.5);
   const pw = Math.round(cw * d), ph = Math.round(ch * d);
   if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; W._cacheKey = ""; W._cacheView = null; }
   const { x, y, z } = W.v, s = z * d;
@@ -590,6 +605,10 @@ W.draw = () => {
 };
 
 W.click = (mx, my) => {
+  const rect = W.cv.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return;
+  mx -= rect.left;
+  my -= rect.top;
   const v = W.vis || [];
   let b = null, bd = 14;
   for (const [px, py, p] of v) {
@@ -598,9 +617,9 @@ W.click = (mx, my) => {
   }
   if (b) { W.sel = b; W.onPick("city", b); return; }
 
-  const c = W.cv, g = W.g, d = c.width / innerWidth, { x, y, z } = W.v, s = z * d;
-  const wLon = x + (mx - innerWidth / 2) / z;
-  const wLat = -y - (my - innerHeight / 2) / z;
+  const c = W.cv, g = W.g, d = Math.min(devicePixelRatio || 1, 1.5), { x, y, z } = W.v, s = z * d;
+  const wLon = x + (mx - Math.round(rect.width) / 2) / z;
+  const wLat = -y - (my - Math.round(rect.height) / 2) / z;
   g.setTransform(s, 0, 0, s, c.width / 2 - x * s, c.height / 2 - y * s);
   // 1) Önce gerçek Admin-1 idari il/eyalet poligonunu test et (sınır kutusuyla O(1) hızlı eleme!)
   if (W.A1 && z > 8) {
